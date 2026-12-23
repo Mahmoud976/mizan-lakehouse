@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mizan"
+version = "1.0.0"
+description = "Mizan: a medallion lakehouse with data-quality gates, lineage and a live dashboard"
+requires-python = ">=3.10"
+dependencies = [
+    "pandas==2.3.3",
+    "pyarrow==25.0.1",
+    "duckdb==1.5.6",
+    "PyYAML==5.4.1",
+]
+
+[project.optional-dependencies]
+spark = ["pyspark==3.5.1"]
+s3 = ["boto3==1.35.99"]
+db = ["psycopg[binary]==3.2.3"]
+dev = ["pytest==8.4.2"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

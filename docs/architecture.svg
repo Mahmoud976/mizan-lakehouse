@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 470" width="980" height="470" font-family="-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#94a3b8"/>
+    </marker>
+  </defs>
+  <rect width="980" height="470" fill="#ffffff"/>
+  <text x="28" y="38" font-size="17" font-weight="700" fill="#0f172a">Mizan — medallion lakehouse, one laptop</text>
+  <text x="28" y="60" font-size="12" fill="#64748b">Airflow orchestrates; Spark transforms; DuckDB is the laptop-sized engine; every task emits lineage and a failed quality gate stops the run.</text>
+
+  <text x="28" y="100" font-size="11" font-weight="700" fill="#64748b" letter-spacing="1">SOURCES</text>
+  <rect x="28" y="112" width="200" height="58" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="44" y="136" font-size="13" font-weight="600" fill="#0f172a">Postgres OLTP</text>
+  <text x="44" y="154" font-size="11" fill="#64748b">watermark on updated_at + tombstones</text>
+
+  <rect x="28" y="182" width="200" height="58" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="44" y="206" font-size="13" font-weight="600" fill="#0f172a">Vendor REST API</text>
+  <text x="44" y="224" font-size="11" fill="#64748b">cursor pagination on since</text>
+
+  <rect x="28" y="252" width="200" height="58" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="44" y="276" font-size="13" font-weight="600" fill="#0f172a">Scheduled files</text>
+  <text x="44" y="294" font-size="11" fill="#64748b">sha256 manifest, new files only</text>
+
+  <rect x="252" y="100" width="46" height="212" rx="10" fill="#eef2ff" stroke="#c7d2fe"/>
+  <text x="275" y="196" font-size="11" font-weight="700" fill="#4338ca" transform="rotate(-90 275 196)" text-anchor="middle">AIRFLOW DAGs</text>
+
+  <rect x="322" y="100" width="180" height="212" rx="12" fill="#fef3c7" stroke="#f59e0b" stroke-opacity=".45"/>
+  <text x="338" y="126" font-size="13" font-weight="700" fill="#78350f">BRONZE</text>
+  <text x="338" y="146" font-size="11" fill="#92400e">raw rows as delivered</text>
+  <text x="338" y="166" font-size="11" fill="#92400e">one partition per batch</text>
+  <text x="338" y="184" font-size="11" fill="#92400e">+ _source, _batch, _ingest_ts</text>
+  <text x="338" y="208" font-size="11" fill="#92400e">append-only system of record</text>
+  <text x="338" y="234" font-size="11" fill="#92400e">Parquet on disk or MinIO</text>
+  <text x="338" y="262" font-size="11" fill="#92400e">1.18M rows, 24 batches</text>
+  <text x="338" y="288" font-size="11" fill="#92400e">(demo run)</text>
+
+  <rect x="526" y="100" width="180" height="212" rx="12" fill="#e2e8f0" stroke="#94a3b8" stroke-opacity=".6"/>
+  <text x="542" y="126" font-size="13" font-weight="700" fill="#0f172a">SILVER</text>
+  <text x="542" y="146" font-size="11" fill="#334155">typed, deduplicated</text>
+  <text x="542" y="164" font-size="11" fill="#334155">newest row wins per key</text>
+  <text x="542" y="188" font-size="11" fill="#334155">products: SCD2 versions</text>
+  <text x="542" y="206" font-size="11" fill="#334155">tombstones kept, flagged</text>
+  <text x="542" y="230" font-size="11" fill="#334155">rebuilt from bronze: idempotent</text>
+  <text x="542" y="256" font-size="11" fill="#334155">10 conformed tables</text>
+  <text x="542" y="282" font-size="11" fill="#334155">sql/silver/*.sql</text>
+
+  <rect x="730" y="100" width="222" height="212" rx="12" fill="#e0e7ff" stroke="#6366f1" stroke-opacity=".5"/>
+  <text x="746" y="126" font-size="13" font-weight="700" fill="#1e1b4b">GOLD</text>
+  <text x="746" y="146" font-size="11" fill="#3730a3">star schema + marts</text>
+  <text x="746" y="168" font-size="11" fill="#3730a3">6 dimensions, 3 facts</text>
+  <text x="746" y="186" font-size="11" fill="#3730a3">surrogate keys, date dim</text>
+  <text x="746" y="204" font-size="11" fill="#3730a3">SCD2-aware fact joins</text>
+  <text x="746" y="228" font-size="11" fill="#3730a3">11 reporting marts</text>
+  <text x="746" y="246" font-size="11" fill="#3730a3">revenue in EGP and USD</text>
+  <text x="746" y="270" font-size="11" fill="#3730a3">quality + lineage views</text>
+
+  <g stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#arrow)">
+    <path d="M228 141 H318"/>
+    <path d="M228 211 H318"/>
+    <path d="M228 281 H318"/>
+    <path d="M502 206 H522"/>
+    <path d="M706 206 H726"/>
+  </g>
+
+  <rect x="322" y="344" width="252" height="86" rx="12" fill="#dcfce7" stroke="#16a34a" stroke-opacity=".5"/>
+  <text x="338" y="370" font-size="13" font-weight="700" fill="#14532d">QUALITY GATE</text>
+  <text x="338" y="390" font-size="11" fill="#166534">37 declarative checks in expectations.yml</text>
+  <text x="338" y="407" font-size="11" fill="#166534">row parity, FKs, domains, freshness, drift</text>
+  <text x="338" y="424" font-size="11" fill="#166534">a critical failure fails the DAG</text>
+
+  <rect x="598" y="344" width="354" height="86" rx="12" fill="#eef2ff" stroke="#6366f1" stroke-opacity=".5"/>
+  <text x="614" y="370" font-size="13" font-weight="700" fill="#1e1b4b">PUBLISHED DEMO + LINEAGE</text>
+  <text x="614" y="390" font-size="11" fill="#3730a3">self-contained dashboard built from the marts</text>
+  <text x="614" y="407" font-size="11" fill="#3730a3">OpenLineage-style events rendered as a graph</text>
+  <text x="614" y="424" font-size="11" fill="#3730a3">GitHub Pages, no CDN, no paid BI licence</text>
+
+  <g stroke="#94a3b8" stroke-width="1.6" fill="none" marker-end="url(#arrow)">
+    <path d="M574 318 V340"/>
+    <path d="M576 387 H594"/>
+  </g>
+  <text x="28" y="452" font-size="11" fill="#94a3b8">Docker Compose: postgres-source · minio · mock-api · spark master/worker · airflow (LocalExecutor) · seeder</text>
+</svg>

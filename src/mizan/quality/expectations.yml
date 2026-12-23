@@ -1,0 +1,47 @@
+# Mizan data-quality contract.
+# severity: critical -> the DAG fails and the demo shows the run as red.
+#           warning  -> recorded and surfaced on the scorecard, run continues.
+version: 1
+checks:
+  # ---- silver: structure and conformance -------------------------------
+  - {name: customers_pk_unique,        type: unique,               table: silver_customers,  columns: [customer_id], severity: critical}
+  - {name: customers_id_present,       type: not_null,             table: silver_customers,  column: customer_id,    severity: critical}
+  - {name: customers_segment_domain,   type: accepted_values,      table: silver_customers,  column: segment, values: [consumer, smb, enterprise], severity: critical}
+  - {name: customers_volume,           type: row_count_min,        table: silver_customers,  min: 40000,             severity: warning}
+  - {name: products_version_unique,    type: unique,               table: silver_products,   columns: [product_id, version_no], severity: critical}
+  - {name: products_price_positive,    type: expression,           table: silver_products,   sql: "SELECT COUNT(*) FROM silver_products WHERE list_price <= 0", severity: critical}
+  - {name: products_cost_below_price,  type: expression,           table: silver_products,   sql: "SELECT COUNT(*) FROM silver_products WHERE unit_cost > list_price", severity: warning}
+  - {name: orders_pk_unique,           type: unique,               table: silver_orders,     columns: [order_id],    severity: critical}
+  - {name: orders_channel_domain,      type: accepted_values,      table: silver_orders,     column: channel, values: [web, mobile_app, marketplace, store_pickup], severity: critical}
+  - {name: orders_status_domain,       type: accepted_values,      table: silver_orders,     column: status, values: [delivered, returned, cancelled], severity: critical}
+  - {name: orders_customer_fk,         type: referential_integrity, table: silver_orders,    column: customer_id, ref_table: silver_customers, ref_column: customer_id, severity: critical}
+  - {name: orders_volume,              type: row_count_min,        table: silver_orders,     min: 150000,            severity: critical}
+  - {name: order_items_pk_unique,      type: unique,               table: silver_order_items, columns: [order_item_id], severity: critical}
+  - {name: order_items_order_fk,       type: referential_integrity, table: silver_order_items, column: order_id,  ref_table: silver_orders, ref_column: order_id, severity: critical}
+  - {name: order_items_product_fk,     type: referential_integrity, table: silver_order_items, column: product_id, ref_table: silver_products, ref_column: product_id, severity: critical}
+  - {name: order_items_qty_positive,   type: expression,           table: silver_order_items, sql: "SELECT COUNT(*) FROM silver_order_items WHERE quantity <= 0", severity: critical}
+  - {name: payments_pk_unique,         type: unique,               table: silver_payments,   columns: [payment_id],  severity: critical}
+  - {name: payments_order_fk,          type: referential_integrity, table: silver_payments,  column: order_id, ref_table: silver_orders, ref_column: order_id, severity: critical}
+  - {name: shipments_pk_unique,        type: unique,               table: silver_shipments,  columns: [shipment_id], severity: critical}
+  - {name: shipments_order_fk,         type: referential_integrity, table: silver_shipments, column: order_id, ref_table: silver_orders, ref_column: order_id, severity: critical}
+  - {name: returns_pk_unique,          type: unique,               table: silver_returns,    columns: [return_id],   severity: critical}
+  - {name: returns_order_fk,           type: referential_integrity, table: silver_returns,   column: order_id, ref_table: silver_orders, ref_column: order_id, severity: critical}
+  - {name: fx_composite_unique,        type: unique,               table: silver_fx,         columns: [rate_date, quote], severity: critical}
+  - {name: fx_rate_positive,           type: expression,           table: silver_fx,         sql: "SELECT COUNT(*) FROM silver_fx WHERE rate <= 0", severity: critical}
+
+  # ---- gold: the model has to reconcile with its inputs ----------------
+  - {name: fact_sales_row_parity,      type: row_count_equals,     table: fact_sales,        ref_table: silver_order_items, severity: critical}
+  - {name: fact_sales_priced,          type: expression,           table: fact_sales,        sql: "SELECT COUNT(*) FROM fact_sales WHERE revenue_usd IS NULL OR revenue_usd = 0", severity: critical}
+  - {name: fact_sales_product_key,     type: referential_integrity, table: fact_sales,       column: product_key, ref_table: dim_product, ref_column: product_key, severity: critical}
+  - {name: fact_fulfilment_pk_unique,  type: unique,               table: fact_fulfilment,   columns: [shipment_id], severity: critical}
+  - {name: fact_returns_pk_unique,     type: unique,               table: fact_returns,      columns: [return_id],   severity: critical}
+  - {name: revenue_reconciles_orders,  type: expression,           table: fact_sales,        sql: "SELECT COUNT(*) FROM (SELECT 1) x WHERE ABS((SELECT SUM(oi.line_revenue) FROM silver_order_items oi JOIN silver_orders o ON o.order_id = oi.order_id WHERE o.status <> 'cancelled') - (SELECT SUM(order_total) FROM silver_orders WHERE status <> 'cancelled')) > 1", severity: critical}
+  - {name: kpi_summary_single_row,     type: row_count_equals,     table: mart_kpi_summary,  expected: 1, severity: critical}
+  - {name: rfm_customer_unique,        type: unique,               table: mart_rfm,          columns: [customer_key], severity: critical}
+  - {name: revenue_months_present,     type: row_count_min,        table: mart_revenue_monthly, min: 20,             severity: critical}
+  - {name: cohort_retention_bounded,   type: expression,           table: mart_cohort_retention, sql: "SELECT COUNT(*) FROM mart_cohort_retention WHERE retention_pct < 0 OR retention_pct > 100", severity: critical}
+  - {name: sla_pct_bounded,            type: expression,           table: mart_delivery_sla, sql: "SELECT COUNT(*) FROM mart_delivery_sla WHERE on_time_pct < 0 OR on_time_pct > 100", severity: critical}
+
+  # ---- freshness and drift --------------------------------------------
+  - {name: orders_fresh,               type: freshness,            table: silver_orders,     column: updated_at, max_days: 45, severity: warning}
+  - {name: revenue_no_drift,           type: distribution_drift,   table: fact_sales,        column: revenue_usd, z_threshold: 4, severity: warning}

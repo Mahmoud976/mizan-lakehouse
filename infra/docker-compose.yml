@@ -1,0 +1,120 @@
+# The whole platform on one laptop. No cloud account, no paid service.
+#
+#   docker compose -f infra/docker-compose.yml --env-file infra/.env up -d --build
+#
+# Every component maps to a managed equivalent in the README's cloud table.
+name: mizan
+
+x-mizan-env: &mizan-env
+  PYTHONPATH: /opt/mizan/src
+  MIZAN_ENGINE: ${MIZAN_ENGINE:-spark}
+  MIZAN_SPARK_MASTER: spark://spark-master:7077
+  MIZAN_STORAGE: ${MIZAN_STORAGE:-local}
+  MIZAN_LAKE: /opt/mizan/lake
+  MIZAN_DATA: /opt/mizan/data
+  MIZAN_LANDING: /opt/mizan/landing
+  MIZAN_REPORTS: /opt/mizan/reports
+  MIZAN_DEMO: /opt/mizan/docs/demo
+  MIZAN_OLTP_DSN: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres-source:5432/${POSTGRES_DB}
+  MIZAN_API_BASE: http://mock-api:8000
+  MIZAN_S3_ENDPOINT: http://minio:9000
+  MIZAN_S3_BUCKET: mizan-lake
+  AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER}
+  AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
+
+services:
+  postgres-source:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports: ["5433:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      retries: 20
+
+  minio:
+    image: minio/minio:RELEASE.2024-09-13T20-26-02Z
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    ports: ["9000:9000", "${MINIO_PORT}:9001"]
+    volumes: ["miniodata:/data"]
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      retries: 20
+
+  mock-api:
+    build: { context: .., dockerfile: infra/api/Dockerfile }
+    ports: ["${API_PORT}:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      retries: 20
+
+  spark-master:
+    image: bitnami/spark:3.5.1
+    environment:
+      SPARK_MODE: master
+      SPARK_RPC_AUTHENTICATION_ENABLED: "no"
+      SPARK_RPC_ENCRYPTION_ENABLED: "no"
+      SPARK_LOCAL_STORAGE_ENCRYPTION_ENABLED: "no"
+      SPARK_SSL_ENABLED: "no"
+    ports: ["7077:7077", "8081:8080"]
+    volumes: ["./..:/opt/mizan"]
+
+  spark-worker:
+    image: bitnami/spark:3.5.1
+    depends_on: [spark-master]
+    environment:
+      SPARK_MODE: worker
+      SPARK_MASTER_URL: spark://spark-master:7077
+      SPARK_WORKER_MEMORY: 1G
+      SPARK_WORKER_CORES: 2
+      SPARK_RPC_AUTHENTICATION_ENABLED: "no"
+      SPARK_RPC_ENCRYPTION_ENABLED: "no"
+      SPARK_SSL_ENABLED: "no"
+    volumes: ["./..:/opt/mizan"]
+
+  seeder:
+    build: { context: .., dockerfile: infra/airflow/Dockerfile }
+    depends_on:
+      postgres-source: { condition: service_healthy }
+      mock-api: { condition: service_started }
+    environment: *mizan-env
+    volumes: ["./..:/opt/mizan"]
+    command: >
+      bash -lc "python -m mizan seed &&
+                python -m mizan.infra_seed_postgres &&
+                echo 'sources seeded: data/oltp -> Postgres, landing/ + data/api ready'"
+
+  airflow:
+    build: { context: .., dockerfile: infra/airflow/Dockerfile }
+    depends_on:
+      postgres-source: { condition: service_healthy }
+      seeder: { condition: service_completed_successfully }
+    environment:
+      <<: *mizan-env
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/mizan/dags
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres-source:5432/airflow
+      AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "false"
+      AIRFLOW__CORE__DEFAULT_TIMEZONE: UTC
+      _AIRFLOW_WWW_USER_USERNAME: admin
+      _AIRFLOW_WWW_USER_PASSWORD: admin
+    ports: ["${AIRFLOW_PORT}:8080"]
+    volumes: ["./..:/opt/mizan"]
+    command: >
+      bash -lc "airflow db migrate &&
+                airflow users create --username admin --password admin --firstname Mizan --lastname Admin --role Admin --email admin@example.com || true;
+                airflow scheduler & airflow webserver"
+
+volumes:
+  pgdata:
+  miniodata:

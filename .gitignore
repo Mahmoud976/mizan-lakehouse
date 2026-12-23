@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.venv/
+data/
+lake/
+landing/*
+!landing/.gitkeep
+reports/
+docs/demo/screenshots/
+.pytest_cache/
+.DS_Store
+.env
+infra/.env
