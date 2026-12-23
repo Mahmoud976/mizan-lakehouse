@@ -1,7 +1,7 @@
 pandas==2.3.3
 pyarrow==25.0.1
 duckdb==1.5.6
-PyYAML==6.0.2
+PyYAML==6.0.5
 
 [db]
 psycopg[binary]==3.2.3

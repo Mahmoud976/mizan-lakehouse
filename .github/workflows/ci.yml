@@ -43,7 +43,7 @@ jobs:
           fi
       - name: Install dev requirements
         run: |
-          if ! python -m pip install -r requirements-dev.txt > /tmp/i2.log 2>&1; then
+          if ! python -m pip install --only-binary=PyYAML -r requirements-dev.txt > /tmp/i2.log 2>&1; then
             echo "::error::requirements install failed :: $(tail -n 6 /tmp/i2.log | tr '\n' ' ')"
             exit 1
           fi

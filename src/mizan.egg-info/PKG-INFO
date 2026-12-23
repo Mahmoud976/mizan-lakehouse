@@ -7,7 +7,7 @@ License-File: LICENSE
 Requires-Dist: pandas==2.3.3
 Requires-Dist: pyarrow==25.0.1
 Requires-Dist: duckdb==1.5.6
-Requires-Dist: PyYAML==6.0.2
+Requires-Dist: PyYAML==6.0.5
 Provides-Extra: spark
 Requires-Dist: pyspark==3.5.1; extra == "spark"
 Provides-Extra: s3
