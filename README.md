@@ -5,12 +5,13 @@
 [![CI](https://github.com/Mahmoud976/mizan-lakehouse/actions/workflows/ci.yml/badge.svg)](https://github.com/Mahmoud976/mizan-lakehouse/actions/workflows/ci.yml)
 [![Live demo](https://img.shields.io/badge/live%20demo-open-4f46e5)](https://raw.githack.com/Mahmoud976/mizan-lakehouse/main/docs/demo/index.html)
 [![Python](https://img.shields.io/badge/python-3.10%2B-3776ab)](https://www.python.org/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-16a34a)](LICENSE)
 [![Spark](https://img.shields.io/badge/spark-3.5-e25a1c)](https://spark.apache.org/)
 [![Airflow](https://img.shields.io/badge/airflow-2.9-017cee)](https://airflow.apache.org/)
 
 ### ▶ [Open the live dashboard](https://raw.githack.com/Mahmoud976/mizan-lakehouse/main/docs/demo/index.html)
 
-<sub>The page is the committed build in <code>docs/</code>, served as HTML by raw.githack. The GitHub Actions workflow in <code>.github/workflows/pages.yml</code> publishes the same file to GitHub Pages if Pages is switched on for the repository.</sub>
+<sub>The page is the committed build in <code>docs/demo</code>, served as HTML by raw.githack (it shows a notice page first; one click opens the dashboard). The workflow in <code>.github/workflows/pages.yml</code> publishes the same file to GitHub Pages if Pages is switched on for the repository.</sub>
 
 [![Mizan dashboard](docs/demo/screenshot-desktop.png)](https://raw.githack.com/Mahmoud976/mizan-lakehouse/main/docs/demo/index.html)
 
