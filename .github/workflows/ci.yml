@@ -25,7 +25,6 @@ jobs:
           python-version: "3.11"
           cache: pip
       - uses: actions/setup-java@v4
-        if: matrix.engine == 'spark'
         with:
           distribution: temurin
           java-version: "17"
@@ -54,7 +53,12 @@ jobs:
             exit 1
           fi
       - name: Unit and integration tests
-        run: python -m pytest -q
+        run: |
+          if ! python -m pytest -q > /tmp/t.log 2>&1; then
+            echo "::error::tests failed :: $(grep -E '^(FAILED|ERROR)|^E ' /tmp/t.log | tail -n 12 | tr '\n' ' ')"
+            exit 1
+          fi
+          tail -n 2 /tmp/t.log
       - name: Generate sources
         run: python -m mizan seed
       - name: Run the pipeline end to end
