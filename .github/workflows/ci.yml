@@ -29,21 +29,30 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - name: Install
+      - name: Install tooling
         run: |
-          set -o pipefail
-          {
-            python -m pip install --upgrade pip
-            python -m pip install "setuptools<81" wheel
-            # pyspark 3.5.1 is published as an sdist only. Building it inside pip's
-            # isolated build env fails with current setuptools, so build it here.
-            python -m pip install --no-build-isolation pyspark==3.5.1
-            python -m pip install -r requirements-dev.txt
-            python -m pip install -e .
-          } 2>&1 | tee /tmp/install.log || {
-            tail -n 30 /tmp/install.log | sed 's/^/::error::/'
+          python -m pip install --upgrade pip
+          python -m pip install "setuptools<81" wheel
+      - name: Install pyspark from its sdist
+        run: |
+          # pyspark 3.5.1 ships an sdist only, and building it inside pip's
+          # isolated build env fails, so build it against the env we just set up.
+          if ! python -m pip install --no-build-isolation pyspark==3.5.1 > /tmp/i1.log 2>&1; then
+            echo "::error::pyspark install failed :: $(tail -n 6 /tmp/i1.log | tr '\n' ' ')"
             exit 1
-          }
+          fi
+      - name: Install dev requirements
+        run: |
+          if ! python -m pip install -r requirements-dev.txt > /tmp/i2.log 2>&1; then
+            echo "::error::requirements install failed :: $(tail -n 6 /tmp/i2.log | tr '\n' ' ')"
+            exit 1
+          fi
+      - name: Install the package
+        run: |
+          if ! python -m pip install -e . > /tmp/i3.log 2>&1; then
+            echo "::error::editable install failed :: $(tail -n 6 /tmp/i3.log | tr '\n' ' ')"
+            exit 1
+          fi
       - name: Unit and integration tests
         run: python -m pytest -q
       - name: Generate sources
