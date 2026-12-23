@@ -31,9 +31,19 @@ jobs:
           java-version: "17"
       - name: Install
         run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements-dev.txt
-          pip install -e .
+          set -o pipefail
+          {
+            python -m pip install --upgrade pip
+            python -m pip install "setuptools<81" wheel
+            # pyspark 3.5.1 is published as an sdist only. Building it inside pip's
+            # isolated build env fails with current setuptools, so build it here.
+            python -m pip install --no-build-isolation pyspark==3.5.1
+            python -m pip install -r requirements-dev.txt
+            python -m pip install -e .
+          } 2>&1 | tee /tmp/install.log || {
+            tail -n 30 /tmp/install.log | sed 's/^/::error::/'
+            exit 1
+          }
       - name: Unit and integration tests
         run: python -m pytest -q
       - name: Generate sources
