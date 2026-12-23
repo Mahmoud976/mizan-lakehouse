@@ -3,14 +3,16 @@
 **A medallion lakehouse that runs on one laptop: three incremental sources, Airflow, Spark, a data-quality gate that fails the run, lineage you can inspect, and a dashboard built from the marts it just produced.**
 
 [![CI](https://github.com/Mahmoud976/mizan-lakehouse/actions/workflows/ci.yml/badge.svg)](https://github.com/Mahmoud976/mizan-lakehouse/actions/workflows/ci.yml)
-[![Live demo](https://img.shields.io/badge/live%20demo-open-4f46e5)](https://mahmoud976.github.io/mizan-lakehouse/)
+[![Live demo](https://img.shields.io/badge/live%20demo-open-4f46e5)](https://raw.githack.com/Mahmoud976/mizan-lakehouse/main/docs/demo/index.html)
 [![Python](https://img.shields.io/badge/python-3.10%2B-3776ab)](https://www.python.org/)
 [![Spark](https://img.shields.io/badge/spark-3.5-e25a1c)](https://spark.apache.org/)
 [![Airflow](https://img.shields.io/badge/airflow-2.9-017cee)](https://airflow.apache.org/)
 
-### ▶ [Open the live dashboard](https://mahmoud976.github.io/mizan-lakehouse/)
+### ▶ [Open the live dashboard](https://raw.githack.com/Mahmoud976/mizan-lakehouse/main/docs/demo/index.html)
 
-[![Mizan dashboard](docs/demo/screenshot-desktop.png)](https://mahmoud976.github.io/mizan-lakehouse/)
+<sub>The page is the committed build in <code>docs/</code>, served as HTML by raw.githack. The GitHub Actions workflow in <code>.github/workflows/pages.yml</code> publishes the same file to GitHub Pages if Pages is switched on for the repository.</sub>
+
+[![Mizan dashboard](docs/demo/screenshot-desktop.png)](https://raw.githack.com/Mahmoud976/mizan-lakehouse/main/docs/demo/index.html)
 
 <p align="center"><img src="docs/demo/screenshot-phone.png" width="300" alt="Mizan dashboard on a phone"></p>
 
@@ -112,7 +114,7 @@ The gate is a file, not a convention:
 | Postgres in Compose | RDS / Cloud SQL | the snapshot backend runs in CI; the Postgres backend runs in Compose |
 | Spark master + worker | EMR / Dataproc / Databricks | `local[*]` only |
 | Airflow in Compose | MWAA / Cloud Composer | the DAGs run on the same graph in CI; Airflow itself is not started in CI |
-| GitHub Pages dashboard | QuickSight / Looker Studio | yes, the page is rebuilt on every run |
+| Static dashboard (raw.githack, Pages-ready) | QuickSight / Looker Studio | yes, the page is rebuilt on every run |
 | DuckDB engine | Athena / BigQuery for laptop-scale SQL | yes |
 
 ## Honest limits
