@@ -170,6 +170,11 @@ def collect(engine: Engine, settings: Settings) -> dict:
             "FROM mart_product_performance WHERE revenue_rank <= 12 ORDER BY revenue_rank"
         )
     )
+    bronze_rows = 0
+    for table in ("customers", "products", "orders", "order_items", "payments", "shipments",
+                  "returns", "inventory", "fx", "carriers"):
+        engine.register_parquet(f"bronze_{table}", settings.bronze(table))
+        bronze_rows += int(engine.query(f"SELECT COUNT(*) AS n FROM bronze_{table}").iloc[0]["n"])
     dims = engine.query(
         "SELECT (SELECT COUNT(*) FROM dim_customer) AS customers, "
         "(SELECT COUNT(*) FROM dim_product) AS product_versions, "
@@ -186,8 +191,9 @@ def collect(engine: Engine, settings: Settings) -> dict:
             "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
             "run_id": lineage["run_id"],
             "engine": settings.engine,
-            "rows_ingested": lineage["rows"],
-            "tasks": lineage["tasks"],
+            "rows_ingested": bronze_rows,
+            "tasks": len(TASK_DEPS),
+            "events": lineage["tasks"],
             "period_start": kpi["period_start"],
             "period_end": kpi["period_end"],
             "counts": {k: int(v) for k, v in dims.items()},

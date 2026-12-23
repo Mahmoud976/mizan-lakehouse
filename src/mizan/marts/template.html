@@ -289,6 +289,8 @@ footer{padding:26px 0 60px;color:var(--muted);font-size:12.5px;text-align:center
     var n = points.length;
     var x = function (i) { return P.l + (i * (W - P.l - P.r)) / Math.max(n - 1, 1); };
     var y = function (v) { return H - P.b - (v / max) * (H - P.t - P.b); };
+    var isPct = opts.unit === "PCT";
+    var axisLabel = isPct ? function (v) { return fmtPct(v, 1); } : function (v) { return fmtUSD(v); };
     var parts = [];
     var line = points.map(function (p, i) { return (i ? "L" : "M") + x(i).toFixed(1) + "," + y(p.value).toFixed(1); }).join(" ");
     var area = line + " L" + x(n - 1).toFixed(1) + "," + (H - P.b) + " L" + x(0).toFixed(1) + "," + (H - P.b) + " Z";
@@ -297,7 +299,7 @@ footer{padding:26px 0 60px;color:var(--muted);font-size:12.5px;text-align:center
       var gy = P.t + ((H - P.t - P.b) * g) / 4;
       var gv = max * (1 - g / 4);
       parts.push('<line x1="' + P.l + '" y1="' + gy.toFixed(1) + '" x2="' + (W - P.r) + '" y2="' + gy.toFixed(1) + '" stroke="#eef2f7"/>');
-      parts.push('<text x="' + (P.l - 8) + '" y="' + (gy + 4).toFixed(1) + '" text-anchor="end" font-size="10" fill="#94a3b8">' + fmtUSD(gv) + "</text>");
+      parts.push('<text x="' + (P.l - 8) + '" y="' + (gy + 4).toFixed(1) + '" text-anchor="end" font-size="10" fill="#94a3b8">' + axisLabel(gv) + "</text>");
     }
     parts.push('<path d="' + area + '" fill="url(#ag)"/>');
     parts.push('<path d="' + line + '" fill="none" stroke="#4f46e5" stroke-width="2.2" stroke-linejoin="round"/>');
@@ -423,13 +425,13 @@ footer{padding:26px 0 60px;color:var(--muted);font-size:12.5px;text-align:center
     var m = DATA.meta, q = DATA.quality.summary;
     el("hero-badges").innerHTML = [
       '<span class="badge"><span class="dot"></span>quality gate <b>' + q.passed + "/" + q.total + " passed</b></span>",
-      '<span class="badge"><b>' + fmtInt(m.rows_ingested) + "</b> rows ingested</span>",
-      '<span class="badge"><b>' + m.tasks + "</b> tasks in the DAG</span>",
+      '<span class="badge"><b>' + fmtInt(m.rows_ingested) + "</b> rows in bronze</span>",
+      '<span class="badge"><b>' + m.tasks + "</b> DAG tasks · <b>" + m.events + "</b> lineage events</span>",
       '<span class="badge">engine <b>' + esc(m.engine) + "</b></span>",
       '<span class="badge"><b>' + fmtNum(m.counts.sales_rows) + "</b> fact rows</span>"
     ].join("");
     el("hero-meta").innerHTML = [
-      "<span>run <b>" + esc(m.run_id || "n/a") + "</b></span>",
+      "<span>run <b>" + esc((m.run_id || "n/a").replace(/^run-/, "")) + "</b></span>",
       "<span>period <b>" + esc(m.period_start) + " → " + esc(m.period_end) + "</b></span>",
       "<span>generated <b>" + esc(m.generated_at) + "</b></span>",
       "<span>customers <b>" + fmtNum(m.counts.customers) + "</b> · product versions <b>" + fmtNum(m.counts.product_versions) + "</b></span>"
@@ -498,7 +500,7 @@ footer{padding:26px 0 60px;color:var(--muted);font-size:12.5px;text-align:center
     bars(el("sla"), DATA.sla.map(function (s) {
       return { label: s.carrier + " · " + s.service_level, value: s.on_time_pct, display: fmtPct(s.on_time_pct), tip: fmtInt(s.shipments) + " shipments · avg " + s.avg_days_in_transit + " days" };
     }));
-    areaChart(el("sla-trend"), DATA.sla_monthly.map(function (m) { return { label: m.month, value: m.on_time_pct, extra: fmtInt(m.shipments) + " shipments" }; }), { label: "on-time delivery trend" });
+    areaChart(el("sla-trend"), DATA.sla_monthly.map(function (m) { return { label: m.month, value: m.on_time_pct, extra: fmtInt(m.shipments) + " shipments" }; }), { label: "on-time delivery trend", unit: "PCT" });
 
     table(el("products"), [
       { label: "Product", key: "product_name" },
@@ -534,7 +536,7 @@ footer{padding:26px 0 60px;color:var(--muted);font-size:12.5px;text-align:center
       { label: "Status", render: function (r) { return '<span class="pill ' + (r.passed ? "ok" : "bad") + '">' + (r.passed ? "pass" : "fail") + "</span>"; } }
     ], checks);
 
-    el("run-badge").innerHTML = '<span class="pill ok">' + fmtInt(DATA.lineage.rows) + " rows · " + DATA.lineage.tasks + " tasks</span>";
+    el("run-badge").innerHTML = '<span class="pill ok">' + DATA.lineage.tasks + " lineage events · " + fmtInt(DATA.lineage.rows) + " rows written</span>";
     table(el("runs"), [
       { label: "Run", key: "run_id" },
       { label: "Started (UTC)", key: "started_at" },
