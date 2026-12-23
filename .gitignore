@@ -11,3 +11,4 @@ docs/demo/screenshots/
 .DS_Store
 .env
 infra/.env
+*.egg-info/
