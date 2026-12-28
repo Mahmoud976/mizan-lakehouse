@@ -1,7 +1,7 @@
 {
   "meta": {
-    "generated_at": "2026-12-28 12:36 UTC",
-    "run_id": "run-20261228T123604Z-all",
+    "generated_at": "2026-12-28 14:38 UTC",
+    "run_id": "run-20261228T143733Z-all",
     "engine": "duckdb",
     "rows_ingested": 1195720,
     "tasks": 9,
@@ -9499,9 +9499,9 @@
     }
   ],
   "quality": {
-    "run_id": "run-20261228T123604Z-all",
+    "run_id": "run-20261228T143733Z-all",
     "engine": "duckdb",
-    "ts": "2026-12-28T12:36:32+00:00",
+    "ts": "2026-12-28T14:38:46+00:00",
     "summary": {
       "total": 38,
       "passed": 38,
@@ -9894,7 +9894,7 @@
     ]
   },
   "lineage": {
-    "run_id": "run-20261228T123604Z-all",
+    "run_id": "run-20261228T143733Z-all",
     "nodes": [
       {
         "id": "ingest.oltp",
@@ -10036,17 +10036,30 @@
     "rows": 3078714,
     "runs": [
       {
-        "run_id": "run-20261228T123604Z-all",
+        "run_id": "run-20261228T143733Z-all",
         "engine": "duckdb",
         "tasks": 208,
         "rows": 3078714,
-        "started_at": "2026-12-28T12:36:07+00:00",
-        "duration_s": 24.56,
+        "started_at": "2026-12-28T14:37:35+00:00",
+        "duration_s": 68.17,
         "status": "success",
         "layers": [
           "bronze",
           "silver",
           "gold"
+        ]
+      },
+      {
+        "run_id": "run-20261228T143554Z-all",
+        "engine": "duckdb",
+        "tasks": 9,
+        "rows": 46841,
+        "started_at": "2026-12-28T14:37:07+00:00",
+        "duration_s": 4.44,
+        "status": "failed",
+        "layers": [
+          "gold",
+          "publish"
         ]
       }
     ],

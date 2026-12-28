@@ -75,9 +75,9 @@ The numbers below come from the run that produced the committed dashboard, `docs
 
 | | |
 |---|---|
-| **Run** | `run-20261228T123604Z-all` |
+| **Run** | `run-20261228T143733Z-all` |
 | **Engine** | DuckDB |
-| **Started / wall time** | 2026-12-28 12:36:07 UTC · **29.2 s** |
+| **Started / wall time** | 2026-12-28 14:37:35 UTC · **76.0 s** |
 | **Rows ingested (bronze)** | **1,195,720** |
 | **Rows written across all tasks** | 3,078,714 |
 | **Task events emitted** | 208 (every task emits one lineage event per output it writes) |
@@ -96,7 +96,7 @@ The four choices that shaped the repository. Two of them have a written record i
 
 `src/mizan/quality/expectations.yml` holds 38 checks: uniqueness, referential integrity, accepted values, row counts, expressions, freshness and distribution drift. Each one compiles to a single SQL statement, so it runs unchanged on both engines and a failure names the table, the column and the observed value. A `critical` failure exits non-zero and the publish step never runs; a `warning` is recorded and shown on the scorecard.
 
-The checks that matter are the ones that prove the gate can say no: `tests/test_quality.py::test_gate_catches_a_broken_reference` deletes customers that still have orders and asserts the run fails, and `tests/test_quality.py::test_gate_catches_prices_joined_to_the_current_product_version` re-points every order line at today's product version and asserts the run fails while revenue still sums to the same total. A gate you have never seen reject anything is a log line.
+The checks that matter are the ones that prove the gate can say no: `tests/test_quality.py::test_gate_catches_a_broken_reference` deletes customers that still have orders and asserts the run fails; `test_gate_catches_prices_joined_to_the_current_product_version` and `test_gate_catches_prices_joined_to_the_oldest_product_version` pin every line to one version of its product, in both directions, and assert the run fails while revenue still sums to the same total; and `test_as_of_check_pins_the_version_boundary` pins the interval itself, inclusive at `valid_from` and exclusive at `valid_to`. A gate you have never seen reject anything is a log line.
 
 ### 2. Prices are as of the order date, not today's
 
@@ -111,7 +111,7 @@ LEFT JOIN dim_product dp
 
 Joining to the *current* product row is the classic silent error in a warehouse: the day someone reprices a product, last year's revenue and margin restate themselves and nobody can explain why the numbers moved. The cost is a range join instead of an equality join, and a dimension that has to be closed correctly. Both are cheaper than a finance team that does not trust the marts.
 
-`fact_sales_prices_as_of_order_date` is the check that holds that join in place. It counts every line whose `product_key` is not the version in force on its `date_key`, so a join that falls back to the current row fails the run even though total revenue still reconciles and every other gold check stays green.
+`fact_sales_prices_as_of_order_date` is the check that holds that join in place. It resolves the version that was in force from the line's own product and compares it with the key on the row, so a join that takes the newest version, the oldest one, or another product's version fails the run even though total revenue still reconciles and every other gold check stays green.
 
 ### 3. One SQL contract, two engines
 

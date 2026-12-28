@@ -33,7 +33,36 @@ checks:
   - {name: fact_sales_row_parity,      type: row_count_equals,     table: fact_sales,        ref_table: silver_order_items, severity: critical}
   - {name: fact_sales_priced,          type: expression,           table: fact_sales,        sql: "SELECT COUNT(*) FROM fact_sales WHERE revenue_usd IS NULL OR revenue_usd = 0", severity: critical}
   - {name: fact_sales_product_key,     type: referential_integrity, table: fact_sales,       column: product_key, ref_table: dim_product, ref_column: product_key, severity: critical}
-  - {name: fact_sales_prices_as_of_order_date, type: expression,     table: fact_sales,        sql: "SELECT COUNT(*) FROM fact_sales f LEFT JOIN dim_product d ON d.product_key = f.product_key WHERE d.product_key IS NULL OR f.date_key < d.valid_from_date OR f.date_key >= d.valid_to_date", severity: critical}
+  # as-of guard: the fact has to carry the version that was in force on the order
+  # date. The effective version is resolved here independently from dim_product and
+  # compared with the key on the row, so a join that takes the newest version, the
+  # oldest one, or another product's version fails the run even when revenue still
+  # reconciles. A line that matches no version, or more than one, fails too.
+  - name: fact_sales_prices_as_of_order_date
+    type: expression
+    table: fact_sales
+    severity: critical
+    sql: |
+      WITH line AS (
+          SELECT f.sales_key, f.product_key, f.date_key, oi.product_id
+          FROM fact_sales f
+          LEFT JOIN silver_order_items oi ON oi.order_item_id = f.order_item_id
+      ),
+      effective AS (
+          SELECT l.sales_key, MIN(d.product_key) AS effective_key, COUNT(*) AS candidates
+          FROM line l
+          JOIN dim_product d
+            ON d.product_id = l.product_id
+           AND l.date_key >= d.valid_from_date
+           AND l.date_key < d.valid_to_date
+          GROUP BY l.sales_key
+      )
+      SELECT COUNT(*)
+      FROM line l
+      LEFT JOIN effective e ON e.sales_key = l.sales_key
+      WHERE e.sales_key IS NULL
+         OR e.candidates <> 1
+         OR l.product_key IS DISTINCT FROM e.effective_key
   - {name: fact_fulfilment_pk_unique,  type: unique,               table: fact_fulfilment,   columns: [shipment_id], severity: critical}
   - {name: fact_returns_pk_unique,     type: unique,               table: fact_returns,      columns: [return_id],   severity: critical}
   - {name: revenue_reconciles_orders,  type: expression,           table: fact_sales,        sql: "SELECT COUNT(*) FROM (SELECT 1) x WHERE ABS((SELECT SUM(oi.line_revenue) FROM silver_order_items oi JOIN silver_orders o ON o.order_id = oi.order_id WHERE o.status <> 'cancelled') - (SELECT SUM(order_total) FROM silver_orders WHERE status <> 'cancelled')) > 1", severity: critical}
