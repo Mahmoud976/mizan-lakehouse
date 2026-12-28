@@ -23,7 +23,7 @@
 | **Layers** | `bronze → silver → gold`, rebuilt from the source on every run |
 | **Sources** | Postgres (watermark + tombstones) · REST API (cursor pagination) · scheduled files (SHA-256 manifest) |
 | **Model** | 6 dimensions, 3 facts, 11 marts; the product dimension is versioned, so facts price as of the order date |
-| **Quality** | 37 declarative checks in one YAML contract; a critical failure exits non-zero and the publish never runs |
+| **Quality** | 38 declarative checks in one YAML contract; a critical failure exits non-zero and the publish never runs |
 | **Engines** | DuckDB on a laptop, Spark on a cluster, the same SQL on both |
 | **Orchestration** | one 9-task graph; 4 Airflow DAGs built from it |
 | **Tests** | pytest across connectors, layers, quality, the task graph, the demo and engine parity |
@@ -44,7 +44,7 @@ flowchart LR
   B["bronze<br/>raw, append-only<br/>one partition per batch"]
   SI["silver<br/>typed, deduped<br/>newest wins"]
   G["gold<br/>6 dims, 3 facts<br/>11 marts"]
-  Q{{"quality gate<br/>37 checks"}}
+  Q{{"quality gate<br/>38 checks"}}
   P["publish<br/>dashboard + lineage"]
   PG --> B
   API --> B
@@ -58,7 +58,7 @@ flowchart LR
 | **bronze** | Append-only, one partition per batch, every row tagged `_source`, `_batch`, `_ingest_ts`. This is the system of record. | `src/mizan/layers/bronze.py` |
 | **silver** | Typed, deduplicated, conformed. Ten tables, one SQL file each. Deduplication is `ROW_NUMBER() … ORDER BY updated_at DESC`, which is also how updates and deletes from the OLTP source are absorbed. | `sql/silver/` (10 files) |
 | **gold** | Dimensions, then facts, then marts, in dependency order. Surrogate keys, a generated date dimension, an FX dimension for USD reporting, and a product dimension that carries versions. | `sql/gold/` (6 dims, 3 facts, 11 marts) |
-| **quality** | 37 checks over silver and gold. Critical failures stop the run before anything publishes. | `src/mizan/quality/` |
+| **quality** | 38 checks over silver and gold. Critical failures stop the run before anything publishes. | `src/mizan/quality/` |
 | **publish** | `mizan demo` reads the gold marts, the quality report and the lineage log and renders one self-contained HTML page. | `src/mizan/marts/` |
 
 The task graph is the single definition of the pipeline: the local runner executes it, and the Airflow DAGs in `dags/` are built from the same graph, so `make run` and the Compose stack do identical work.
@@ -75,13 +75,13 @@ The numbers below come from the run that produced the committed dashboard, `docs
 
 | | |
 |---|---|
-| **Run** | `run-20261223T070116Z-all` |
+| **Run** | `run-20261228T123604Z-all` |
 | **Engine** | DuckDB |
-| **Started / wall time** | 2026-12-23 07:01:21 UTC · **27.5 s** |
+| **Started / wall time** | 2026-12-28 12:36:07 UTC · **29.2 s** |
 | **Rows ingested (bronze)** | **1,195,720** |
 | **Rows written across all tasks** | 3,078,714 |
 | **Task events emitted** | 208 (every task emits one lineage event per output it writes) |
-| **Quality gate** | **37 / 37 passed**, 0 critical failures, 100% |
+| **Quality gate** | **38 / 38 passed**, 0 critical failures, 100% |
 | **Period covered** | 2024-12-01 → 2026-11-30 (24 months) |
 | **Gold rows** | 46,000 customers · 732 product versions · 471,478 sales · 186,415 shipments · 11,454 returns · 730 dates |
 | **Reconciliation** | 188,222 orders · $13.61M revenue · 38.25% margin · 87.05% on time · 2.53% returns |
@@ -94,9 +94,9 @@ The four choices that shaped the repository. Two of them have a written record i
 
 ### 1. The quality gate is a contract, not code
 
-`src/mizan/quality/expectations.yml` holds 37 checks: uniqueness, referential integrity, accepted values, row counts, expressions, freshness and distribution drift. Each one compiles to a single SQL statement, so it runs unchanged on both engines and a failure names the table, the column and the observed value. A `critical` failure exits non-zero and the publish step never runs; a `warning` is recorded and shown on the scorecard.
+`src/mizan/quality/expectations.yml` holds 38 checks: uniqueness, referential integrity, accepted values, row counts, expressions, freshness and distribution drift. Each one compiles to a single SQL statement, so it runs unchanged on both engines and a failure names the table, the column and the observed value. A `critical` failure exits non-zero and the publish step never runs; a `warning` is recorded and shown on the scorecard.
 
-The check that matters is the one that proves the gate can say no: `tests/test_quality.py::test_gate_catches_a_broken_reference` deletes customers that still have orders and asserts the run fails. A gate you have never seen reject anything is a log line.
+The checks that matter are the ones that prove the gate can say no: `tests/test_quality.py::test_gate_catches_a_broken_reference` deletes customers that still have orders and asserts the run fails, and `tests/test_quality.py::test_gate_catches_prices_joined_to_the_current_product_version` re-points every order line at today's product version and asserts the run fails while revenue still sums to the same total. A gate you have never seen reject anything is a log line.
 
 ### 2. Prices are as of the order date, not today's
 
@@ -110,6 +110,8 @@ LEFT JOIN dim_product dp
 ```
 
 Joining to the *current* product row is the classic silent error in a warehouse: the day someone reprices a product, last year's revenue and margin restate themselves and nobody can explain why the numbers moved. The cost is a range join instead of an equality join, and a dimension that has to be closed correctly. Both are cheaper than a finance team that does not trust the marts.
+
+`fact_sales_prices_as_of_order_date` is the check that holds that join in place. It counts every line whose `product_key` is not the version in force on its `date_key`, so a join that falls back to the current row fails the run even though total revenue still reconciles and every other gold check stays green.
 
 ### 3. One SQL contract, two engines
 
@@ -202,7 +204,7 @@ The gate is a file, not a convention:
 | Check type | Count | Catches |
 |---|--:|---|
 | `unique` | 11 | Duplicate keys after a merge |
-| `expression` | 8 | Business rules that must return zero rows |
+| `expression` | 9 | Business rules that must return zero rows |
 | `referential_integrity` | 7 | Orphaned facts and broken dimension references |
 | `accepted_values` | 3 | A new channel, status or segment nobody modelled |
 | `row_count_min` | 3 | A source that quietly stopped delivering |
@@ -210,7 +212,7 @@ The gate is a file, not a convention:
 | `not_null` | 1 | A key that can be null |
 | `freshness` | 1 | A batch that arrived late |
 | `distribution_drift` | 1 | Revenue that moved more than 4σ |
-| **Total** | **37** | |
+| **Total** | **38** | |
 
 ## Deliberately out of scope
 

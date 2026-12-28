@@ -33,6 +33,7 @@ checks:
   - {name: fact_sales_row_parity,      type: row_count_equals,     table: fact_sales,        ref_table: silver_order_items, severity: critical}
   - {name: fact_sales_priced,          type: expression,           table: fact_sales,        sql: "SELECT COUNT(*) FROM fact_sales WHERE revenue_usd IS NULL OR revenue_usd = 0", severity: critical}
   - {name: fact_sales_product_key,     type: referential_integrity, table: fact_sales,       column: product_key, ref_table: dim_product, ref_column: product_key, severity: critical}
+  - {name: fact_sales_prices_as_of_order_date, type: expression,     table: fact_sales,        sql: "SELECT COUNT(*) FROM fact_sales f LEFT JOIN dim_product d ON d.product_key = f.product_key WHERE d.product_key IS NULL OR f.date_key < d.valid_from_date OR f.date_key >= d.valid_to_date", severity: critical}
   - {name: fact_fulfilment_pk_unique,  type: unique,               table: fact_fulfilment,   columns: [shipment_id], severity: critical}
   - {name: fact_returns_pk_unique,     type: unique,               table: fact_returns,      columns: [return_id],   severity: critical}
   - {name: revenue_reconciles_orders,  type: expression,           table: fact_sales,        sql: "SELECT COUNT(*) FROM (SELECT 1) x WHERE ABS((SELECT SUM(oi.line_revenue) FROM silver_order_items oi JOIN silver_orders o ON o.order_id = oi.order_id WHERE o.status <> 'cancelled') - (SELECT SUM(order_total) FROM silver_orders WHERE status <> 'cancelled')) > 1", severity: critical}

@@ -1,7 +1,7 @@
 {
   "meta": {
-    "generated_at": "2026-12-23 07:33 UTC",
-    "run_id": "run-20261223T070116Z-all",
+    "generated_at": "2026-12-28 12:36 UTC",
+    "run_id": "run-20261228T123604Z-all",
     "engine": "duckdb",
     "rows_ingested": 1195720,
     "tasks": 9,
@@ -9499,12 +9499,12 @@
     }
   ],
   "quality": {
-    "run_id": "run-20261223T070116Z-all",
+    "run_id": "run-20261228T123604Z-all",
     "engine": "duckdb",
-    "ts": "2026-12-23T07:01:51+00:00",
+    "ts": "2026-12-28T12:36:32+00:00",
     "summary": {
-      "total": 37,
-      "passed": 37,
+      "total": 38,
+      "passed": 38,
       "failed": 0,
       "critical_failed": 0,
       "pass_rate": 100.0,
@@ -9782,6 +9782,16 @@
         "detail": ""
       },
       {
+        "name": "fact_sales_prices_as_of_order_date",
+        "table": "fact_sales",
+        "check_type": "expression",
+        "severity": "critical",
+        "passed": true,
+        "observed": 0.0,
+        "expected": "0 failing rows",
+        "detail": ""
+      },
+      {
         "name": "fact_fulfilment_pk_unique",
         "table": "fact_fulfilment",
         "check_type": "unique",
@@ -9884,7 +9894,7 @@
     ]
   },
   "lineage": {
-    "run_id": "run-20261223T070116Z-all",
+    "run_id": "run-20261228T123604Z-all",
     "nodes": [
       {
         "id": "ingest.oltp",
@@ -10026,12 +10036,12 @@
     "rows": 3078714,
     "runs": [
       {
-        "run_id": "run-20261223T070116Z-all",
+        "run_id": "run-20261228T123604Z-all",
         "engine": "duckdb",
         "tasks": 208,
         "rows": 3078714,
-        "started_at": "2026-12-23T07:01:21+00:00",
-        "duration_s": 27.49,
+        "started_at": "2026-12-28T12:36:07+00:00",
+        "duration_s": 24.56,
         "status": "success",
         "layers": [
           "bronze",
