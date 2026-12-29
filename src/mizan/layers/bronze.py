@@ -18,6 +18,7 @@ from ..connectors.oltp import OLTPConnector
 from ..engine import Engine
 from ..lineage import LineageEvent, emit
 from ..logging_utils import get_logger
+from ..quality import arrival
 
 log = get_logger("mizan.bronze")
 
@@ -90,8 +91,14 @@ def ingest_oltp(engine: Engine, settings: Settings, ctx: RunContext, mode: str =
 
 
 def ingest_files(engine: Engine, settings: Settings, ctx: RunContext) -> dict[str, int]:
-    """Manifest-driven extraction of files that landed since the last run."""
+    """Manifest-driven extraction of files that landed since the last run.
+
+    The drops are checked for arrival and completeness before any of them is read:
+    a missing, empty, truncated or short drop raises here, so silver is never rebuilt
+    from a partial batch and the manifest does not move past a file that failed.
+    """
     connector = FileConnector(settings)
+    arrival.gate(arrival.evaluate(settings), settings, ctx)
     written: dict[str, int] = {}
     pending = connector.pending()
     if not pending:
