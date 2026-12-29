@@ -72,6 +72,21 @@ class QualityReport:
         }
 
 
+def write_report(settings: Settings, report: QualityReport) -> None:
+    """Persist a report where the dashboard reads it, and append it to the run history.
+
+    Shared with the arrival gate: a drop that fails at the bronze load has to leave
+    the same evidence behind as a failure at the gate.
+    """
+    payload = report.as_dict()
+    settings.reports.mkdir(parents=True, exist_ok=True)
+    (settings.reports / "quality.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    history_path = settings.lake / "_quality" / "history.jsonl"
+    history_path.parent.mkdir(parents=True, exist_ok=True)
+    with history_path.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps({"run_id": report.run_id, "ts": report.ts, **payload["summary"]}) + "\n")
+
+
 class QualityRunner:
     def __init__(self, engine: Engine, settings: Settings, ctx: RunContext, spec_path: Path = EXPECTATIONS):
         self.engine = engine
@@ -141,11 +156,21 @@ class QualityRunner:
 
     # -- run --------------------------------------------------------------
     def run(self) -> QualityReport:
+        from .arrival import evaluate as evaluate_arrival  # arrival reads the contract too
+
         silver_layer.register(self.engine, self.settings)
         gold_layer.register(self.engine, self.settings)
         baseline = self._load_baseline()
         report = QualityReport(run_id=self.ctx.run_id, engine=self.ctx.engine,
                                ts=datetime.now(timezone.utc).isoformat(timespec="seconds"))
+        # The drops are checked first: a partial file makes every silver and gold
+        # number below it meaningless, so it is reported before them and in the
+        # same list, with the same severity and the same observed/expected shape.
+        for result in evaluate_arrival(self.settings):
+            report.checks.append(result)
+            if not result.passed:
+                log.warning("quality: FAIL %s (%s) observed=%s expected=%s", result.name,
+                            result.severity, result.observed, result.expected)
         for check in self.spec["checks"]:
             try:
                 sql, target, expected = self._sql(check)
@@ -196,13 +221,7 @@ class QualityRunner:
         return z <= float(check["z_threshold"])
 
     def _save(self, report: QualityReport, baseline: dict) -> None:
-        payload = report.as_dict()
-        self.settings.reports.mkdir(parents=True, exist_ok=True)
-        (self.settings.reports / "quality.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
-        history_path = self.settings.lake / "_quality" / "history.jsonl"
-        history_path.parent.mkdir(parents=True, exist_ok=True)
-        with history_path.open("a", encoding="utf-8") as handle:
-            handle.write(json.dumps({"run_id": report.run_id, "ts": report.ts, **payload["summary"]}) + "\n")
+        write_report(self.settings, report)
 
         # Refresh the drift baseline from this run so the next run is compared to it.
         stats = self.engine.query(

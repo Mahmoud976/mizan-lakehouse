@@ -2,6 +2,29 @@
 # severity: critical -> the DAG fails and the demo shows the run as red.
 #           warning  -> recorded and surfaced on the scorecard, run continues.
 version: 1
+
+# ---- arrival: the scheduled drops, checked as they land in bronze ----------
+# These run in the ingest step, before a batch is written, and again inside the
+# quality gate. A critical failure exits non-zero, silver is never rebuilt from a
+# partial drop, and the file stays out of the manifest so it is retried once it is
+# complete. A drop that ships <name>.control.json declares its own row count and
+# the observed count has to match it exactly.
+arrival:
+  - name: returns_drop_complete
+    source: files
+    kind: returns
+    pattern: "returns_{period}.csv"
+    columns: [return_id, order_id, order_item_id, returned_ts, quantity, reason, refund_amount]
+    min_rows: 100
+    severity: critical
+  - name: inventory_drop_complete
+    source: files
+    kind: inventory
+    pattern: "inventory_{period}.csv"
+    columns: [snapshot_date, product_id, warehouse, on_hand, reorder_point]
+    min_rows: 200
+    severity: critical
+
 checks:
   # ---- silver: structure and conformance -------------------------------
   - {name: customers_pk_unique,        type: unique,               table: silver_customers,  columns: [customer_id], severity: critical}
