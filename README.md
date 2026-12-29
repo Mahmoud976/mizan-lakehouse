@@ -23,7 +23,7 @@
 | **Layers** | `bronze → silver → gold`, rebuilt from the source on every run |
 | **Sources** | Postgres (watermark + tombstones) · REST API (cursor pagination) · scheduled files (SHA-256 manifest) |
 | **Model** | 6 dimensions, 3 facts, 11 marts; the product dimension is versioned, so facts price as of the order date |
-| **Quality** | 38 declarative checks in one YAML contract; a critical failure exits non-zero and the publish never runs |
+| **Quality** | 40 declarative checks in one YAML contract; a critical failure exits non-zero and the publish never runs |
 | **Engines** | DuckDB on a laptop, Spark on a cluster, the same SQL on both |
 | **Orchestration** | one 9-task graph; 4 Airflow DAGs built from it |
 | **Tests** | pytest across connectors, layers, quality, the task graph, the demo and engine parity |
@@ -44,7 +44,7 @@ flowchart LR
   B["bronze<br/>raw, append-only<br/>one partition per batch"]
   SI["silver<br/>typed, deduped<br/>newest wins"]
   G["gold<br/>6 dims, 3 facts<br/>11 marts"]
-  Q{{"quality gate<br/>38 checks"}}
+  Q{{"quality gate<br/>40 checks"}}
   P["publish<br/>dashboard + lineage"]
   PG --> B
   API --> B
@@ -58,7 +58,7 @@ flowchart LR
 | **bronze** | Append-only, one partition per batch, every row tagged `_source`, `_batch`, `_ingest_ts`. This is the system of record. | `src/mizan/layers/bronze.py` |
 | **silver** | Typed, deduplicated, conformed. Ten tables, one SQL file each. Deduplication is `ROW_NUMBER() … ORDER BY updated_at DESC`, which is also how updates and deletes from the OLTP source are absorbed. | `sql/silver/` (10 files) |
 | **gold** | Dimensions, then facts, then marts, in dependency order. Surrogate keys, a generated date dimension, an FX dimension for USD reporting, and a product dimension that carries versions. | `sql/gold/` (6 dims, 3 facts, 11 marts) |
-| **quality** | 38 checks over silver and gold. Critical failures stop the run before anything publishes. | `src/mizan/quality/` |
+| **quality** | 40 checks: 2 on the scheduled drops as they land in bronze, 38 over silver and gold. Critical failures stop the run before anything publishes. | `src/mizan/quality/` |
 | **publish** | `mizan demo` reads the gold marts, the quality report and the lineage log and renders one self-contained HTML page. | `src/mizan/marts/` |
 
 The task graph is the single definition of the pipeline: the local runner executes it, and the Airflow DAGs in `dags/` are built from the same graph, so `make run` and the Compose stack do identical work.
@@ -75,13 +75,13 @@ The numbers below come from the run that produced the committed dashboard, `docs
 
 | | |
 |---|---|
-| **Run** | `run-20261228T143733Z-all` |
+| **Run** | `run-20261229T151617Z-all` |
 | **Engine** | DuckDB |
-| **Started / wall time** | 2026-12-28 14:37:35 UTC · **76.0 s** |
+| **Started / wall time** | 2026-12-29 15:16:19 UTC · **43.6 s** |
 | **Rows ingested (bronze)** | **1,195,720** |
 | **Rows written across all tasks** | 3,078,714 |
 | **Task events emitted** | 208 (every task emits one lineage event per output it writes) |
-| **Quality gate** | **38 / 38 passed**, 0 critical failures, 100% |
+| **Quality gate** | **40 / 40 passed**, 0 critical failures, 100% |
 | **Period covered** | 2024-12-01 → 2026-11-30 (24 months) |
 | **Gold rows** | 46,000 customers · 732 product versions · 471,478 sales · 186,415 shipments · 11,454 returns · 730 dates |
 | **Reconciliation** | 188,222 orders · $13.61M revenue · 38.25% margin · 87.05% on time · 2.53% returns |
@@ -94,7 +94,7 @@ The four choices that shaped the repository. Two of them have a written record i
 
 ### 1. The quality gate is a contract, not code
 
-`src/mizan/quality/expectations.yml` holds 38 checks: uniqueness, referential integrity, accepted values, row counts, expressions, freshness and distribution drift. Each one compiles to a single SQL statement, so it runs unchanged on both engines and a failure names the table, the column and the observed value. A `critical` failure exits non-zero and the publish step never runs; a `warning` is recorded and shown on the scorecard.
+`src/mizan/quality/expectations.yml` holds 40 checks. Two of them are `arrival` checks on the scheduled file drops, and they run in the ingest step rather than at the gate: a missing, empty, truncated or short drop fails the run before the batch is written, so silver is never rebuilt from a partial file. The other 38 run over silver and gold: uniqueness, referential integrity, accepted values, row counts, expressions, freshness and distribution drift. Each one compiles to a single SQL statement, so it runs unchanged on both engines and a failure names the table, the column and the observed value. A `critical` failure exits non-zero and the publish step never runs; a `warning` is recorded and shown on the scorecard.
 
 The checks that matter are the ones that prove the gate can say no: `tests/test_quality.py::test_gate_catches_a_broken_reference` deletes customers that still have orders and asserts the run fails; `test_gate_catches_prices_joined_to_the_current_product_version` and `test_gate_catches_prices_joined_to_the_oldest_product_version` pin every line to one version of its product, in both directions, and assert the run fails while revenue still sums to the same total; and `test_as_of_check_pins_the_version_boundary` pins the interval itself, inclusive at `valid_from` and exclusive at `valid_to`. A gate you have never seen reject anything is a log line.
 
@@ -136,6 +136,7 @@ The failures that shaped the repository. All of them are visible in the commit h
 | The Spark leg failed with no JVM, and pytest errors were swallowed | The runner had no Java, and one long install step hid which part broke | Java installed on both legs, install split into granular steps, pytest failures surfaced instead of absorbed |
 | The live demo link returned 404 | GitHub Pages was never enabled, so the Pages workflow had nothing to publish to | Workflow kept dormant; the committed build in `docs/demo` is served through raw.githack, and the same file publishes to Pages when it is switched on |
 | A crash mid-batch could lose or double-count data | If the watermark moved before the write landed, data was skipped; if it never moved, the batch replayed forever | Connectors commit the watermark after the write, and silver is rebuilt from bronze so a replay cannot double-count |
+| A scheduled drop could reach silver before anyone noticed it was short | Nothing validated the file at the moment it landed; the gate only saw what silver and gold had already absorbed, so a partial load surfaced as cleanup rather than an alert | An `arrival` contract checked in the ingest step: a missing, empty, truncated or short drop exits non-zero before the batch is written, and the file stays out of the manifest until it is complete |
 | Generated `egg-info` metadata landed in the repository | An editable install wrote build metadata into the tree | Removed from the repository and kept out of it |
 
 ## Run it
@@ -151,7 +152,7 @@ make run      # ingest → silver → gold → quality gate → docs/demo/index.
 make test     # the pytest suite, including the gate catching a broken foreign key
 ```
 
-`make run` takes about half a minute on a laptop with DuckDB; the recorded run above took 27.5 s. The same pipeline on Spark (needs Java 11+):
+`make run` takes about half a minute on a laptop with DuckDB; the recorded run above took 43.6 s. The same pipeline on Spark (needs Java 11+):
 
 ```bash
 make spark    # Spark runs in local[*]
@@ -192,17 +193,29 @@ Because it is generated from the run, it cannot drift from the data: if the run 
 
 ## Data quality
 
-The gate is a file, not a convention:
+The gate is a file, not a convention. The scheduled drops are checked before they are loaded, and the modelled tables are checked after they are built:
 
 ```yaml
-- {name: orders_customer_fk, type: referential_integrity, table: silver_orders,
-   column: customer_id, ref_table: silver_customers, ref_column: customer_id, severity: critical}
-- {name: fact_sales_row_parity, type: row_count_equals, table: fact_sales, ref_table: silver_order_items, severity: critical}
-- {name: revenue_no_drift, type: distribution_drift, table: fact_sales, column: revenue_usd, z_threshold: 4, severity: warning}
+arrival:
+  - name: returns_drop_complete
+    source: files
+    kind: returns
+    pattern: "returns_{period}.csv"
+    columns: [return_id, order_id, order_item_id, returned_ts, quantity, reason, refund_amount]
+    min_rows: 100
+    severity: critical
+checks:
+  - {name: orders_customer_fk, type: referential_integrity, table: silver_orders,
+     column: customer_id, ref_table: silver_customers, ref_column: customer_id, severity: critical}
+  - {name: fact_sales_row_parity, type: row_count_equals, table: fact_sales, ref_table: silver_order_items, severity: critical}
+  - {name: revenue_no_drift, type: distribution_drift, table: fact_sales, column: revenue_usd, z_threshold: 4, severity: warning}
 ```
+
+An arrival check reads the drop itself, before any of it is loaded: a file has to exist for every scheduled period, its header has to be the contracted one, every line has to carry the same number of fields, and the row count has to clear `min_rows` and match `<drop>.control.json` when the source ships one. It runs inside `ingest.files`, so a failure exits non-zero before the batch is written to bronze, silver is never rebuilt from a partial drop, and the file stays out of the manifest until it is complete. `tests/test_arrival.py` truncates a drop, deletes one from the middle of the series and shortens one against its control total, and asserts each one fails the run.
 
 | Check type | Count | Catches |
 |---|--:|---|
+| `arrival` | 2 | A scheduled drop that is missing, empty, truncated or short of its expected rows |
 | `unique` | 11 | Duplicate keys after a merge |
 | `expression` | 9 | Business rules that must return zero rows |
 | `referential_integrity` | 7 | Orphaned facts and broken dimension references |
@@ -212,7 +225,7 @@ The gate is a file, not a convention:
 | `not_null` | 1 | A key that can be null |
 | `freshness` | 1 | A batch that arrived late |
 | `distribution_drift` | 1 | Revenue that moved more than 4σ |
-| **Total** | **38** | |
+| **Total** | **40** | |
 
 ## Deliberately out of scope
 
@@ -231,7 +244,7 @@ The gate is a file, not a convention:
 src/mizan/
   connectors/    oltp.py (watermark + tombstones) · files.py (manifest) · api.py (cursor)
   layers/        bronze.py · silver.py · gold.py
-  quality/       checks.py + expectations.yml (the contract)
+  quality/       checks.py + arrival.py + expectations.yml (the contract)
   orchestration/ graph.py (one task graph) · runner.py (local execution)
   marts/         demo.py + template.html (the published page)
   engine.py      DuckDBEngine and SparkEngine
