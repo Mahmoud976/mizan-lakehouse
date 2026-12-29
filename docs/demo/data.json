@@ -1,7 +1,7 @@
 {
   "meta": {
-    "generated_at": "2026-12-28 14:38 UTC",
-    "run_id": "run-20261228T143733Z-all",
+    "generated_at": "2026-12-29 15:17 UTC",
+    "run_id": "run-20261229T151617Z-all",
     "engine": "duckdb",
     "rows_ingested": 1195720,
     "tasks": 9,
@@ -9499,18 +9499,38 @@
     }
   ],
   "quality": {
-    "run_id": "run-20261228T143733Z-all",
+    "run_id": "run-20261229T151617Z-all",
     "engine": "duckdb",
-    "ts": "2026-12-28T14:38:46+00:00",
+    "ts": "2026-12-29T15:16:58+00:00",
     "summary": {
-      "total": 38,
-      "passed": 38,
+      "total": 40,
+      "passed": 40,
       "failed": 0,
       "critical_failed": 0,
       "pass_rate": 100.0,
       "status": "passed"
     },
     "checks": [
+      {
+        "name": "returns_drop_complete",
+        "table": "bronze.returns",
+        "check_type": "arrival",
+        "severity": "critical",
+        "passed": true,
+        "observed": 11454,
+        "expected": ">= 100 rows in each of 25 drops",
+        "detail": "files: 25 drops, 11454 rows, 2024-12 to 2026-12"
+      },
+      {
+        "name": "inventory_drop_complete",
+        "table": "bronze.inventory",
+        "check_type": "arrival",
+        "severity": "critical",
+        "passed": true,
+        "observed": 12528,
+        "expected": ">= 200 rows in each of 24 drops",
+        "detail": "files: 24 drops, 12528 rows, 2024-12 to 2026-11"
+      },
       {
         "name": "customers_pk_unique",
         "table": "silver_customers",
@@ -9894,7 +9914,7 @@
     ]
   },
   "lineage": {
-    "run_id": "run-20261228T143733Z-all",
+    "run_id": "run-20261229T151617Z-all",
     "nodes": [
       {
         "id": "ingest.oltp",
@@ -10036,30 +10056,17 @@
     "rows": 3078714,
     "runs": [
       {
-        "run_id": "run-20261228T143733Z-all",
+        "run_id": "run-20261229T151617Z-all",
         "engine": "duckdb",
         "tasks": 208,
         "rows": 3078714,
-        "started_at": "2026-12-28T14:37:35+00:00",
-        "duration_s": 68.17,
+        "started_at": "2026-12-29T15:16:19+00:00",
+        "duration_s": 37.16,
         "status": "success",
         "layers": [
           "bronze",
           "silver",
           "gold"
-        ]
-      },
-      {
-        "run_id": "run-20261228T143554Z-all",
-        "engine": "duckdb",
-        "tasks": 9,
-        "rows": 46841,
-        "started_at": "2026-12-28T14:37:07+00:00",
-        "duration_s": 4.44,
-        "status": "failed",
-        "layers": [
-          "gold",
-          "publish"
         ]
       }
     ],
