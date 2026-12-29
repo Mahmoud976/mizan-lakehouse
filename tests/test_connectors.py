@@ -52,10 +52,15 @@ def test_oltp_ingest_is_incremental_and_idempotent(isolated):
         engine.close()
 
 
-def test_file_manifest_skips_known_files(isolated):
+def test_file_manifest_skips_known_files(isolated, tmp_path):
+    from dataclasses import replace
+
     from mizan.connectors.files import FileConnector
 
-    path = Path(isolated.landing) / "returns_2026-12.csv"
+    landing = tmp_path / "landing"
+    landing.mkdir()
+    settings = replace(isolated, landing=landing)
+    path = landing / "returns_2026-12.csv"
     pd.DataFrame(
         {
             "return_id": ["R900001"],
@@ -68,7 +73,7 @@ def test_file_manifest_skips_known_files(isolated):
         }
     ).to_csv(path, index=False)
 
-    connector = FileConnector(isolated)
+    connector = FileConnector(settings)
     assert path in [p for p, _ in connector.pending()]
     connector.commit(path, rows=1)
     assert path not in [p for p, _ in connector.pending()]
